@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eline & Lucas på eventyr — Dyrekart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --page-bg: #2c4751;
+    --panel: #f7efdd;
+    --ink: #34525b;
+    --ink-soft: #8597a0;
+    --ocean: #2c4751;
+    --ocean-edge: #243b44;
+    --ocean-blob: #233a43;
+    --land: #f1e8d2;
+    --land-stroke: #fcf6e6;
+    --land-shadow: rgba(18, 34, 40, 0.45);
+    --visited: #f6dca6;
+    --visited-stroke: #e79b5c;
+    --grat-opacity: 0;
+    --grat-color: #ffffff;
+    --route-display: none;
+    --route-color: #e79b5c;
+    --balloon: 46px;
+    --accent: #ee8b6a;
+    --accent-2: #6fae8f;
+    --accent-3: #f4c95d;
+    --label-land: #46656e;
+    --label-ocean: #d9e6e6;
+    --wave: #51717b;
+    --compass: #eef3ef;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: "Nunito", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--page-bg);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, .baloo { font-family: "Baloo 2", system-ui, sans-serif; }
+
+  /* ---------- Top bar ---------- */
+  #topbar {
+    position: relative;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    background: var(--panel);
+    box-shadow: 0 4px 22px rgba(60, 80, 100, 0.08);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
+  .brand .globe {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, var(--ocean), var(--ocean-edge));
+    display: grid; place-items: center; font-size: 24px;
+    box-shadow: inset 0 -3px 6px rgba(0,0,0,.06);
+    flex: 0 0 auto;
+  }
+  .brand .titles { min-width: 0; }
+  .brand h1 {
+    margin: 0; font-size: 20px; font-weight: 800; line-height: 1.05;
+    color: var(--ink); white-space: nowrap;
+  }
+  .brand .sub { font-size: 12.5px; color: var(--ink-soft); font-weight: 700; letter-spacing: .2px; }
+
+  .counts { display: flex; gap: 10px; margin-left: 6px; flex: 0 0 auto; }
+  .chip {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--page-bg);
+    border-radius: 999px; padding: 6px 12px 6px 9px;
+  }
+  .chip .ico { font-size: 16px; }
+  .chip b { font-family: "Baloo 2"; font-size: 19px; font-weight: 800; color: var(--accent); }
+  .chip span { font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+
+  .spacer { flex: 1; }
+
+  #theme-seg {
+    display: flex; background: var(--page-bg); border-radius: 999px; padding: 4px;
+  }
+  #theme-seg button {
+    border: 0; background: transparent; cursor: pointer;
+    font-family: "Baloo 2"; font-weight: 700; font-size: 13px; color: var(--ink-soft);
+    padding: 7px 11px; border-radius: 999px; transition: all .18s;
+  }
+  #theme-seg button.active { background: var(--panel); color: var(--ink); box-shadow: 0 2px 8px rgba(60,80,100,.15); }
+
+  #btn-add {
+    border: 0; cursor: pointer;
+    font-family: "Baloo 2"; font-weight: 700; font-size: 15px; color: #fff;
+    background: var(--accent);
+    padding: 10px 16px; border-radius: 999px;
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 45%, transparent);
+    transition: transform .15s, box-shadow .15s, background .2s;
+    white-space: nowrap;
+  }
+  #btn-add:hover { transform: translateY(-2px); box-shadow: 0 10px 22px color-mix(in srgb, var(--accent) 50%, transparent); }
+  #btn-add:active { transform: translateY(0); }
+
+  /* ---------- Stage / map ---------- */
+  #stage { position: absolute; inset: 72px 0 0 0; overflow: hidden; background: var(--ocean); }
+  #map { position: absolute; inset: 0; display: block; cursor: grab; }
+  #map:active { cursor: grabbing; }
+  #ocean { fill: var(--ocean); }
+  #ocean-blobs path { fill: var(--ocean-blob); stroke: none; opacity: 0.55; }
+  #waves path { fill: none; stroke: var(--wave); stroke-width: 2; stroke-linecap: round; opacity: 0.6; vector-effect: non-scaling-stroke; }
+  #countries { filter: drop-shadow(0 3px 4px var(--land-shadow)); }
+  .country { fill: var(--land); stroke: var(--land-stroke); stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .country.visited { fill: var(--visited); stroke: var(--visited-stroke); stroke-width: 1.6; }
+  #decor text { pointer-events: none; user-select: none; text-anchor: middle; dominant-baseline: central; }
+  #labels text { pointer-events: none; user-select: none; text-anchor: middle; dominant-baseline: central; font-family: "Baloo 2", system-ui, sans-serif; font-weight: 700; letter-spacing: .5px; }
+  #labels .label-land { fill: var(--label-land); }
+  #labels .label-ocean { fill: var(--label-ocean); opacity: .9; font-weight: 600; }
+  #routes { display: var(--route-display); }
+  .route {
+    fill: none; stroke: var(--route-color); stroke-width: 2.4;
+    stroke-dasharray: 2 8; stroke-linecap: round; opacity: .8;
+    vector-effect: non-scaling-stroke;
+  }
+
+  #zoom-ctrls {
+    position: absolute; right: 16px; bottom: 16px; z-index: 42;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  #zoom-ctrls button {
+    width: 42px; height: 42px; border: 0; cursor: pointer;
+    background: var(--panel); color: var(--ink);
+    font-family: "Baloo 2"; font-size: 22px; font-weight: 700; line-height: 1;
+    border-radius: 14px; box-shadow: 0 4px 14px rgba(50,60,90,.18);
+    display: grid; place-items: center; transition: transform .12s, background .15s;
+  }
+  #zoom-ctrls button:hover { background: #fff; transform: translateY(-1px); }
+  #zoom-ctrls button:active { transform: translateY(0); }
+  #zoom-reset { font-size: 20px; }
+
+  #compass {
+    position: absolute; left: 18px; bottom: 18px; z-index: 41;
+    width: 118px; height: 118px; pointer-events: none;
+    opacity: .92; filter: drop-shadow(0 2px 6px rgba(0,0,0,.38));
+  }
+  #compass text { font-family: "Baloo 2", system-ui, sans-serif; font-weight: 700; font-size: 12px; fill: var(--compass); }
+
+  #markers { position: absolute; inset: 0; pointer-events: none; }
+  .marker { position: absolute; pointer-events: auto; transform: translate(-50%, -100%); }
+  .marker-inner {
+    position: relative; transform-origin: bottom center;
+    display: flex; flex-direction: column; align-items: center;
+    transition: transform .18s ease;
+  }
+  .marker:hover { z-index: 40; }
+  .marker:hover .marker-inner { transform: scale(1.15) translateY(-2px); }
+  .marker.dragging .marker-inner { transform: scale(1.2); cursor: grabbing; }
+  .balloon {
+    width: var(--balloon); height: var(--balloon);
+    border-radius: 50%; background: #fff; border: 3px solid #fff;
+    overflow: hidden; position: relative;
+    box-shadow: 0 7px 16px rgba(50, 60, 90, 0.26);
+  }
+  .balloon .photo, .balloon .flag-fill { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .balloon .flag-fill { object-fit: cover; }
+  .flag-badge {
+    position: absolute; right: -3px; bottom: -3px;
+    width: 22px; height: 16px; object-fit: cover;
+    border-radius: 3px; box-shadow: 0 0 0 2.5px #fff, 0 2px 4px rgba(0,0,0,.2);
+  }
+  .home-heart {
+    position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+    color: var(--accent); font-size: 16px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.2));
+  }
+  .pointer {
+    width: 13px; height: 13px; background: #fff; transform: rotate(45deg);
+    margin-top: -7px; border-radius: 0 0 3px 0;
+    box-shadow: 3px 3px 6px rgba(50,60,90,.18);
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--visited-stroke); margin-top: 1px;
+    box-shadow: 0 0 0 2px #fff;
+  }
+  /* entrance */
+  .marker.new .marker-inner { animation: dropin .7s cubic-bezier(.18, 1.25, .5, 1); }
+  @keyframes dropin {
+    0% { transform: translateY(-60px) scale(.2); opacity: 0; }
+    55% { opacity: 1; }
+    75% { transform: translateY(4px) scale(1.05); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  /* sky theme gentle float */
+  [data-theme="sky"] .marker:not(.new):not(.dragging) .marker-inner { animation: bob 3.4s ease-in-out infinite; }
+  .marker:nth-child(2n) .marker-inner { animation-delay: -1.1s; }
+  .marker:nth-child(3n) .marker-inner { animation-delay: -2.2s; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .marker.new .marker-inner, [data-theme="sky"] .marker .marker-inner { animation: none !important; }
+  }
+
+  #loading {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    font-family: "Baloo 2"; font-weight: 700; color: var(--ink-soft); font-size: 17px;
+    z-index: 5; text-align: center; padding: 30px;
+  }
+  #loading .spin {
+    width: 40px; height: 40px; border-radius: 50%;
+    border: 4px solid var(--ocean-edge); border-top-color: var(--accent);
+    animation: spin 1s linear infinite; margin: 0 auto 14px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #confetti { position: absolute; inset: 0; pointer-events: none; z-index: 45; }
+
+  /* ---------- Tooltip ---------- */
+  #tooltip {
+    position: absolute; z-index: 48; pointer-events: none;
+    transform: translate(-50%, -100%);
+    background: var(--ink); color: #fff; padding: 7px 12px; border-radius: 12px;
+    font-weight: 700; font-size: 13px; white-space: nowrap;
+    display: flex; flex-direction: column; align-items: center; line-height: 1.25;
+    opacity: 0; transition: opacity .14s; box-shadow: 0 6px 16px rgba(0,0,0,.2);
+  }
+  #tooltip.show { opacity: 1; }
+  #tooltip strong { font-family: "Baloo 2"; font-size: 14px; }
+  #tooltip span { font-size: 11px; opacity: .8; font-weight: 700; }
+  #tooltip em { font-size: 11px; opacity: .7; font-style: normal; }
+  #tooltip::after {
+    content: ''; position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%) rotate(45deg);
+    width: 10px; height: 10px; background: var(--ink);
+  }
+
+  /* ---------- Detail popup ---------- */
+  #detail {
+    position: absolute; z-index: 60; left: 50%; top: 50%;
+    transform: translate(-50%, -48%) scale(.92); opacity: 0; pointer-events: none;
+    width: 300px; background: var(--panel); border-radius: 24px; overflow: hidden;
+    box-shadow: 0 24px 60px rgba(40, 50, 80, 0.32);
+    transition: opacity .2s, transform .2s;
+  }
+  #detail.show { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+  .detail-media { height: 190px; background: var(--page-bg); position: relative; }
+  .detail-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .detail-media img.flagbig { object-fit: contain; padding: 30px; background: linear-gradient(160deg, var(--ocean), var(--page-bg)); }
+  .detail-close {
+    position: absolute; top: 12px; right: 12px; z-index: 2;
+    width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer;
+    background: rgba(255,255,255,.92); color: var(--ink); font-size: 22px; line-height: 1;
+    box-shadow: 0 3px 10px rgba(0,0,0,.18);
+  }
+  .detail-body { padding: 16px 20px 20px; }
+  .detail-flagrow { display: flex; align-items: center; gap: 8px; color: var(--ink-soft); font-weight: 700; font-size: 13px; }
+  .detail-flagrow img { width: 24px; height: 17px; object-fit: cover; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+  .detail-body h3 { margin: 4px 0 6px; font-size: 26px; font-weight: 800; }
+  .detail-date { margin: 0 0 14px; color: var(--ink-soft); font-weight: 700; font-size: 14px; }
+  .detail-actions { display: flex; gap: 10px; }
+  .btn-ghost, .btn-danger {
+    flex: 1; border: 0; cursor: pointer; font-family: "Baloo 2"; font-weight: 700; font-size: 14px;
+    padding: 10px; border-radius: 12px; transition: filter .15s;
+  }
+  .btn-ghost { background: var(--page-bg); color: var(--ink); }
+  .btn-danger { background: #ffe2e2; color: #d2553f; }
+  .btn-ghost:hover, .btn-danger:hover { filter: brightness(.96); }
+
+  /* ---------- Modal ---------- */
+  #modal {
+    position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+    background: rgba(40, 55, 70, 0.42); backdrop-filter: blur(3px);
+    opacity: 0; pointer-events: none; transition: opacity .2s; padding: 20px;
+  }
+  #modal.show { opacity: 1; pointer-events: auto; }
+  .modal-card {
+    width: 420px; max-width: 100%; background: var(--panel); border-radius: 26px;
+    box-shadow: 0 30px 70px rgba(30, 40, 70, 0.4); overflow: hidden;
+    transform: translateY(14px); transition: transform .22s;
+  }
+  #modal.show .modal-card { transform: translateY(0); }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 22px 6px;
+  }
+  .modal-head h2 { margin: 0; font-size: 23px; font-weight: 800; }
+  #modal-close { border: 0; background: var(--page-bg); cursor: pointer; width: 36px; height: 36px; border-radius: 50%; font-size: 22px; color: var(--ink-soft); }
+  .modal-head p { margin: 0; }
+  #modal-form { padding: 8px 22px 22px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-weight: 800; font-size: 13px; margin-bottom: 6px; color: var(--ink); }
+  .field label .opt { color: var(--ink-soft); font-weight: 700; }
+  .field input, .field select {
+    width: 100%; border: 2px solid var(--page-bg); background: var(--page-bg);
+    border-radius: 14px; padding: 12px 14px; font-family: "Nunito"; font-weight: 700;
+    font-size: 15px; color: var(--ink); transition: border-color .15s, background .15s;
+  }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--accent); background: #fff; }
+  .field.flash input, .field.flash select, .flash { border-color: #e8704f !important; animation: shake .4s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .photo-field { display: flex; align-items: center; gap: 14px; }
+  #photo-preview {
+    width: 64px; height: 64px; border-radius: 50%; flex: 0 0 auto;
+    background: var(--page-bg) center/cover no-repeat;
+    display: grid; place-items: center; font-size: 24px; color: var(--ink-soft);
+    border: 2px dashed var(--land-stroke);
+  }
+  #photo-preview.has { border-style: solid; border-color: var(--accent); }
+  #photo-preview.has::before { content: none; }
+  #photo-preview::before { content: '📷'; }
+  #photo-preview.has::before { content: ''; }
+  #f-photo-btn {
+    border: 2px solid var(--page-bg); background: var(--page-bg); cursor: pointer;
+    font-family: "Baloo 2"; font-weight: 700; font-size: 14px; color: var(--ink);
+    padding: 10px 16px; border-radius: 12px;
+  }
+  #f-photo-btn:hover { background: #fff; border-color: var(--accent); }
+  .modal-foot { display: flex; gap: 10px; margin-top: 6px; }
+  #modal-cancel {
+    flex: 0 0 auto; border: 0; background: var(--page-bg); color: var(--ink-soft); cursor: pointer;
+    font-family: "Baloo 2"; font-weight: 700; font-size: 15px; padding: 13px 20px; border-radius: 14px;
+  }
+  .submit {
+    flex: 1; border: 0; cursor: pointer; font-family: "Baloo 2"; font-weight: 700; font-size: 16px; color: #fff;
+    background: var(--accent); padding: 13px; border-radius: 14px;
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 42%, transparent);
+    transition: transform .15s;
+  }
+  .submit:hover { transform: translateY(-2px); }
+
+  /* ---------- Toast ---------- */
+  #toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px);
+    z-index: 80; background: var(--ink); color: #fff; padding: 13px 20px; border-radius: 16px;
+    font-weight: 700; font-size: 14px; max-width: 90%; text-align: center;
+    box-shadow: 0 12px 30px rgba(0,0,0,.28); opacity: 0; pointer-events: none;
+    transition: opacity .25s, transform .25s;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 720px) {
+    #topbar { flex-wrap: wrap; gap: 10px; padding: 10px 14px; }
+    .brand h1 { font-size: 18px; }
+    #stage { top: 112px; }
+    #theme-seg button { padding: 6px 9px; font-size: 12px; }
+    .counts { order: 3; }
+  }
+</style>
+<link id="gfont-Raleway" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Raleway:wght@300;400;500;600;700&amp;display=swap">
+<link id="gfont-Montserrat" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&amp;display=swap">
+<link id="gfont-Nunito" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;500;600;700&amp;display=swap">
+</head>
+<body style="font-family: Nunito">
+  <header id="topbar">
+    <div class="brand">
+      <div class="globe">🌍</div>
+      <div class="titles">
+        <h1>Eline &amp; Lucas på eventyr</h1>
+        <div class="sub" style="height: 17px; color: rgb(133, 151, 160)">Reisekartet vårt</div>
+      </div>
+    </div>
+
+    <div class="counts">
+      <div class="chip"><span class="ico">🚩</span><b id="count-countries">0</b><span>land</span></div>
+      <div class="chip"><span class="ico">📍</span><b id="count-cities">0</b><span>byer</span></div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <button id="btn-add">＋ Legg til reisemål</button>
+  </header>
+
+  <main id="stage">
+    <svg id="map" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="sphere-clip"><path id="sphere-clip-path"></path></clipPath>
+      </defs>
+      <g id="world">
+        <path id="ocean"></path>
+        <g id="ocean-blobs" clip-path="url(#sphere-clip)"></g>
+        <g id="waves"></g>
+        <g id="countries"></g>
+        <g id="decor"></g>
+        <g id="labels"></g>
+        <g id="routes"></g>
+      </g>
+    </svg>
+    <div id="markers"></div>
+    <svg id="compass" viewBox="-50 -50 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="0" cy="0" r="47" fill="none" stroke="var(--compass)" stroke-width="1.4"></circle>
+      <circle cx="0" cy="0" r="39" fill="none" stroke="var(--compass)" stroke-width="0.7" opacity="0.45"></circle>
+      <polygon points="0,-36 7,-7 36,0 7,7 0,36 -7,7 -36,0 -7,-7" fill="var(--compass)" opacity="0.55" transform="rotate(45)"></polygon>
+      <polygon points="0,-36 7,-7 36,0 7,7 0,36 -7,7 -36,0 -7,-7" fill="var(--compass)"></polygon>
+      <circle cx="0" cy="0" r="3" fill="var(--page-bg)"></circle>
+      <text x="0" y="-43" text-anchor="middle" dominant-baseline="central">N</text>
+      <text x="43" y="0" text-anchor="middle" dominant-baseline="central">Ø</text>
+      <text x="0" y="44" text-anchor="middle" dominant-baseline="central">S</text>
+      <text x="-43" y="0" text-anchor="middle" dominant-baseline="central">V</text>
+    </svg>
+    <canvas id="confetti"></canvas>
+    <div id="zoom-ctrls">
+      <button id="zoom-in" type="button" aria-label="Zoom inn">＋</button>
+      <button id="zoom-out" type="button" aria-label="Zoom ut">−</button>
+      <button id="zoom-reset" type="button" aria-label="Tilbake til hele verden">⟲</button>
+    </div>
+    <div id="tooltip"></div>
+    <div id="detail"></div>
+    <div id="loading"><div class="spin"></div>Laster verdenskartet …</div>
+  </main>
+
+  <div id="toast"></div>
+
+  <!-- Modal: legg til reisemål -->
+  <div id="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2>Nytt reisemål</h2>
+          <p class="sub" style="color:var(--ink-soft);font-weight:700;font-size:13px;">Hvor har dere vært?</p>
+        </div>
+        <button id="modal-close" type="button" aria-label="Lukk">×</button>
+      </div>
+      <form id="modal-form">
+        <div class="field">
+          <label for="f-country">Land</label>
+          <select id="f-country"></select>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="f-city">By <span class="opt">(valgfritt)</span></label>
+            <input id="f-city" list="city-list" placeholder="f.eks. Barcelona" autocomplete="off">
+            <datalist id="city-list"></datalist>
+          </div>
+          <div class="field">
+            <label for="f-date">Dato <span class="opt">(valgfritt)</span></label>
+            <input id="f-date" type="date">
+          </div>
+        </div>
+        <div class="field">
+          <label>Bilde <span class="opt">(valgfritt)</span></label>
+          <div class="photo-field">
+            <div id="photo-preview"></div>
+            <button type="button" id="f-photo-btn">Velg et bilde fra turen</button>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" id="modal-cancel">Avbryt</button>
+          <button type="submit" class="submit">Legg til på kartet ✨</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+  <script src="geo-data.js"></script>
+  <script src="app-dyr.js"></script>
+</body>
+</html>
